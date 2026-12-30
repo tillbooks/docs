@@ -1,0 +1,84 @@
+---
+title: "Security in detail"
+description: "Every connection TILL can open, what goes out with it, what stays on your computer, which setting controls it, and what TILL does not protect you from."
+---
+
+This page is the full version of [Security on tillbooks.ch](https://tillbooks.ch/en/security). It is written for people who
+check and for agents that research.
+
+## At a glance
+
+| Connection | Goes out | Stays | Setting |
+|---|---|---|---|
+| Settlement source | The token and the date range | Everything in your books | `settlement.pull_mode` |
+| Shopify store | Item lookups and your search words; items only once you allow writing | Postings, contacts and documents | `shop.enabled`, `shop.push.allowed` |
+| Your bank (EBICS) | Your EBICS IDs, public keys and signed requests for statements | Everything in your books. TILL cannot send a payment this way | `set_bank_sync_schedule`, `TILL_EBICS_RUNTIME` |
+| New versions (npm) | A question for the newest version. npm sees your IP address | Everything in your books | `releases.update_check`, `releases.update_interval` |
+
+TILL makes no outbound connection of its own, except to a settlement source you saved, a Shopify store you connected, your bank
+over EBICS or, if you agree, the npm registry for new versions. There is no telemetry, there are no crash reports and there is no
+call home at startup.
+
+## Every connection
+
+### Settlement source
+
+The address of a service that delivers a payment provider's settlements in TILL's open format. TILL fetches them over HTTPS, and only from the address you entered. By default only when you ask; with `settlement.pull_mode` = `daily` once a day, retried if it fails.
+
+The token sits in the macOS Keychain, never in your books. You can also point TILL at a token you keep elsewhere. For one in 1Password, TILL starts the 1Password command line tool, which may connect to 1Password to read it. An environment variable or a dotenv file works too, once you switch that on. Only the token and the date range go out, nothing from your books. This connection exists only on macOS.
+
+### Shopify store
+
+Off by default (`shop.enabled`). TILL calls your `<name>.myshopify.com` store over HTTPS, with the credentials of your own Shopify app, whenever you or your agent run a shop action. A preview looks your items up by their shop handle; a category search sends the words you typed.
+
+Only once a person allows writes (`shop.push.allowed`, also off by default) does a push send the items you chose, with their names, handles, descriptions (SEO texts included), variants, prices, SKUs, category, VAT class, status and files, and a TILL marker on each product (the IDs of your book and the item). It also sets the sales channels and collections you chose. Files go to the upload address the store hands out, which can be a storage host outside your store's address.
+
+Limits: access rights are checked at most once a day (`shop.scope_check_interval`), again 5 minutes after a failed check (`shop.scope_check_retry_minutes`), or at once when a person asks. A repeated category search within a week is answered from what TILL kept; each agent seat may send at most 30 new ones an hour (`shop.taxonomy.agent_searches_per_hour`). Previews are kept 10 minutes, at most 20 new ones an hour per agent seat (`shop.preview.agent_previews_per_hour`). These limits count per running TILL: the Studio and the MCP server count apart, and a restart starts over.
+
+The credentials sit in the macOS Keychain, never in your books or in a file. Your postings, contacts and documents do not go with them. This connection exists only on macOS.
+
+### Your bank (EBICS)
+
+TILL calls the address you entered over HTTPS and checks the bank's certificate: during the key exchange, whenever you fetch statements, and every day while TILL is running (`till up`), first to ask whether the bank has activated you, then for the day's statement. No answer: again an hour later, at most three times a day. You can turn the daily fetch off; `TILL_EBICS_RUNTIME=off` removes the bank connection altogether.
+
+The bank receives your EBICS partner and user IDs, the public halves of the keys TILL made, and signed requests for your statements. The private keys stay in an encrypted file on your machine, and nothing from your books goes to the bank. TILL can only download over this connection; it cannot send a payment.
+
+### New versions (npm)
+
+On the first start the Studio asks whether TILL should look for new versions; until you answer, `releases.update_check` stays `ask`, and No sets it to `off`. If you say yes, TILL asks the npm registry (`registry.npmjs.org`) once a day (every 6 hours or once a week under `releases.update_interval`), and when you click «Jetzt suchen».
+
+It asks for the newest version number and, when there is a newer one, for that version's package details. npm sees your IP address and that this computer runs TILL, as with any download from npm; nothing from your books goes with it.
+
+## The door on your computer
+
+`till serve` opens a socket on localhost. The Studio and the MCP server talk over it. Look with `lsof` and you will see that
+listener. A guard rejects requests from outside. On a server of your own you put your own login in front, see
+[Served access](/self-hosting/served-access) and the [threat model](/self-hosting/threat-model).
+
+## The file
+
+Your books are one SQLite file. The Library of Congress recommends SQLite as a format for long-term archives, and an open format is
+likely to stay readable longer than a vendor's own. TILL does not encrypt the file on top of your disk encryption.
+
+## Posted entries
+
+A posted entry is never changed. A correction is a reversing entry beside it, and both carry their date. A call that is sent twice
+posts once. This is good practice and the basis on which a third party can form a reliable judgement (OR Art. 958 Abs. 1). No article
+of the law asks for it in those words.
+
+## Your agent
+
+You connect the agent, and you decide what it may do, see [Permissions](/mcp/permissions). What you show a model in the cloud, its
+provider sees. By default the agent waits for your OK before it books, pays or opens access. TILL records every call.
+
+## What stays your job
+
+- **Access to your computer.** Anyone who can open your device can open the file. Use disk encryption and lock the screen.
+- **Backups.** One file on one computer is one copy. TILL does not take backups for you.
+- **What you allow an agent.** The audit trail shows you afterwards what happened. It does not prevent it.
+- **Checking the figures.** Nobody can quietly change an entry. That does not mean the entry was right.
+- **Ten years of keeping.** You owe them under OR Art. 958f, not the software.
+
+## Found a weakness?
+
+Write to [security@tillbooks.ch](mailto:security@tillbooks.ch). The beta has no bug bounty programme and no fixed response time.

@@ -66,6 +66,10 @@
             "pages": ["swiss/qr-bill", "swiss/mwst"]
           },
           {
+            "group": "Security",
+            "pages": ["security/in-detail"]
+          },
+          {
             "group": "Formats",
             "pages": ["formats/till-settlement", "formats/write-a-connector"]
           },
